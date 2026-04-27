@@ -26,5 +26,15 @@ export function useFullscreen({
 		}
 	}, [containerRef]);
 
-	return { isFullscreen, toggleFullscreen };
+	const enterFullscreen = useCallback(() => {
+		if (!containerRef.current || document.fullscreenElement) return;
+		containerRef.current.requestFullscreen();
+	}, [containerRef]);
+
+	const exitFullscreen = useCallback(() => {
+		if (!document.fullscreenElement) return;
+		document.exitFullscreen();
+	}, []);
+
+	return { enterFullscreen, exitFullscreen, isFullscreen, toggleFullscreen };
 }

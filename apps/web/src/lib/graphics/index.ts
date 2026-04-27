@@ -7,6 +7,11 @@ import {
 	polygonGraphicDefinition,
 	rectangleGraphicDefinition,
 	starGraphicDefinition,
+	tacticalArrowGraphicDefinition,
+	tacticalFreehandGraphicDefinition,
+	tacticalLineArrowGraphicDefinition,
+	tacticalSpotlightGraphicDefinition,
+	tacticalZoneGraphicDefinition,
 } from "./definitions";
 import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
@@ -117,6 +122,11 @@ export {
 	rectangleGraphicDefinition,
 	registerDefaultGraphics,
 	starGraphicDefinition,
+	tacticalArrowGraphicDefinition,
+	tacticalFreehandGraphicDefinition,
+	tacticalLineArrowGraphicDefinition,
+	tacticalSpotlightGraphicDefinition,
+	tacticalZoneGraphicDefinition,
 };
 export type {
 	GraphicDefinition,

@@ -1,0 +1,31 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="256" height="256" fill="white"/>
+  <path d="M170 40C131.34 40 100 71.3401 100 110V146C100 184.66 131.34 216 170 216C208.66 216 240 184.66 240 146V110C240 71.3401 208.66 40 170 40Z" fill="url(#paint0_linear_1_2)"/>
+  <path d="M155.57 89.6134C148.487 85.1944 139.333 90.2852 139.333 98.6722V157.328C139.333 165.715 148.487 170.806 155.57 166.387L202.597 137.059C209.289 132.887 209.289 123.113 202.597 118.941L155.57 89.6134Z" fill="white"/>
+  <circle cx="92" cy="54" r="4" fill="#FF8A00"/>
+  <circle cx="104" cy="54" r="4" fill="#FF8A00"/>
+  <circle cx="116" cy="54" r="4" fill="#FF8A00"/>
+  <circle cx="128" cy="54" r="4" fill="#FF8A00"/>
+  <circle cx="82" cy="66" r="4" fill="#FF8A00"/>
+  <circle cx="94" cy="66" r="4" fill="#FF8A00"/>
+  <circle cx="106" cy="66" r="4" fill="#FF8A00"/>
+  <circle cx="118" cy="66" r="4" fill="#FF8A00"/>
+  <circle cx="130" cy="66" r="4" fill="#FF8A00"/>
+  <circle cx="142" cy="66" r="4" fill="#FF8A00"/>
+  <rect x="44" y="86" width="54" height="8" rx="4" fill="#FF8A00"/>
+  <rect x="32" y="102" width="78" height="8" rx="4" fill="#FF8A00"/>
+  <rect x="44" y="118" width="66" height="8" rx="4" fill="#FF8A00"/>
+  <rect x="20" y="134" width="90" height="8" rx="4" fill="#FF8A00"/>
+  <rect x="32" y="150" width="78" height="8" rx="4" fill="#FF8A00"/>
+  <rect x="44" y="166" width="66" height="8" rx="4" fill="#FF8A00"/>
+  <rect x="56" y="182" width="54" height="8" rx="4" fill="#FF8A00"/>
+  <circle cx="96" cy="198" r="4" fill="#FF8A00"/>
+  <circle cx="84" cy="198" r="4" fill="#FF8A00"/>
+  <circle cx="72" cy="198" r="4" fill="#FF8A00"/>
+  <defs>
+    <linearGradient id="paint0_linear_1_2" x1="103.364" y1="48.4" x2="237.663" y2="214.083" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF8A00"/>
+      <stop offset="1" stop-color="#D6101A"/>
+    </linearGradient>
+  </defs>
+</svg>

@@ -16,12 +16,21 @@ import type {
 	SerializedProject,
 	SerializedScene,
 } from "./types";
-import type { SavedSoundsData, SavedSound, SoundEffect } from "@/lib/sounds/types";
+import type {
+	SavedSoundsData,
+	SavedSound,
+	SoundEffect,
+} from "@/lib/sounds/types";
 import {
 	migrations,
 	runStorageMigrations,
 } from "@/services/storage/migrations";
-import type { Bookmark, SceneTracks, TScene } from "@/lib/timeline";
+import type {
+	Bookmark,
+	SceneTracks,
+	TacticalClip,
+	TScene,
+} from "@/lib/timeline";
 import { TICKS_PER_SECOND } from "@/lib/wasm";
 
 function normalizeBookmarks({ raw }: { raw: unknown }): Bookmark[] {
@@ -49,6 +58,37 @@ function normalizeBookmarks({ raw }: { raw: unknown }): Bookmark[] {
 			};
 		})
 		.filter((b): b is Bookmark => b !== null);
+}
+
+function normalizeClips({ raw }: { raw: unknown }): TacticalClip[] {
+	if (!Array.isArray(raw)) return [];
+	return raw
+		.map((item): TacticalClip | null => {
+			const obj = item as Record<string, unknown>;
+			if (
+				typeof obj !== "object" ||
+				obj === null ||
+				typeof obj.id !== "string" ||
+				typeof obj.tag !== "string" ||
+				typeof obj.startTime !== "number" ||
+				typeof obj.endTime !== "number"
+			) {
+				return null;
+			}
+			return {
+				id: obj.id,
+				tag: obj.tag,
+				...(typeof obj.description === "string" && {
+					description: obj.description,
+				}),
+				startTime: normalizeDurationTicks({ duration: obj.startTime }),
+				endTime: normalizeDurationTicks({ duration: obj.endTime }),
+				createdAt:
+					typeof obj.createdAt === "number" ? obj.createdAt : Date.now(),
+			};
+		})
+		.filter((clip): clip is TacticalClip => clip !== null)
+		.sort((a, b) => a.startTime - b.startTime || a.createdAt - b.createdAt);
 }
 
 function normalizeDurationTicks({ duration }: { duration: number }): number {
@@ -84,7 +124,11 @@ function normalizeTimelineElement<
 	};
 }
 
-function normalizeSceneTracks({ tracks }: { tracks: SceneTracks }): SceneTracks {
+function normalizeSceneTracks({
+	tracks,
+}: {
+	tracks: SceneTracks;
+}): SceneTracks {
 	return {
 		...tracks,
 		overlay: tracks.overlay.map((track) => {
@@ -117,6 +161,8 @@ function normalizeSceneTracks({ tracks }: { tracks: SceneTracks }): SceneTracks 
 							normalizeTimelineElement({ element }),
 						),
 					};
+				default:
+					return track;
 			}
 		}),
 		main: {
@@ -201,11 +247,7 @@ class StorageService {
 		return isStorageQuotaExceededError({ error });
 	}
 
-	private stripAudioBuffers({
-		tracks,
-	}: {
-		tracks: SceneTracks;
-	}): SceneTracks {
+	private stripAudioBuffers({ tracks }: { tracks: SceneTracks }): SceneTracks {
 		return {
 			...tracks,
 			audio: tracks.audio.map((track) => ({
@@ -230,6 +272,7 @@ class StorageService {
 			isMain: scene.isMain,
 			tracks: this.stripAudioBuffers({ tracks: scene.tracks }),
 			bookmarks: scene.bookmarks,
+			clips: scene.clips ?? [],
 			createdAt: scene.createdAt.toISOString(),
 			updatedAt: scene.updatedAt.toISOString(),
 		}));
@@ -270,6 +313,7 @@ class StorageService {
 				isMain: scene.isMain,
 				tracks: normalizeSceneTracks({ tracks: scene.tracks }),
 				bookmarks: normalizeBookmarks({ raw: scene.bookmarks }),
+				clips: normalizeClips({ raw: scene.clips }),
 				createdAt: new Date(scene.createdAt),
 				updatedAt: new Date(scene.updatedAt),
 			})) ?? [];

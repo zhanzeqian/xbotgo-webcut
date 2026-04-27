@@ -27,10 +27,17 @@ import { PREVIEW_ZOOM_PRESETS } from "@/lib/preview/constants";
 import { usePreviewViewport } from "./preview-viewport";
 import { GridPopover } from "./guide-popover";
 import { usePreviewStore } from "@/stores/preview-store";
+import { Clapperboard, Target } from "lucide-react";
 
 export function PreviewToolbar({
+	isTacticalMode,
+	onToggleTacticalMode,
+	onOpenClips,
 	onToggleFullscreen,
 }: {
+	isTacticalMode: boolean;
+	onToggleTacticalMode: () => void;
+	onOpenClips: () => void;
 	onToggleFullscreen: () => void;
 }) {
 	const activeGuide = usePreviewStore((state) => state.activeGuide);
@@ -41,6 +48,19 @@ export function PreviewToolbar({
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
+				<Button
+					variant={isTacticalMode ? "secondary" : "default"}
+					className="rounded-md"
+					onClick={onToggleTacticalMode}
+				>
+					<Target className="size-4" />
+					{isTacticalMode ? "Exit tactical analysis" : "Tactical analysis"}
+				</Button>
+				<Button variant="outline" className="rounded-md" onClick={onOpenClips}>
+					<Clapperboard className="size-4" />
+					Clips
+				</Button>
+				<Separator orientation="vertical" className="h-4" />
 				<ZoomSelect />
 				<Separator orientation="vertical" className="h-4" />
 				<GridPopover>

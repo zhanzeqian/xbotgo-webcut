@@ -17,6 +17,16 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { usePreviewStore } from "@/stores/preview-store";
 import { PreviewContextMenu } from "./context-menu";
 import { PreviewToolbar } from "./toolbar";
+import { TacticsAnalysisOverlay } from "./tactics-overlay";
+import {
+	TacticalClipsDrawer,
+	TACTICAL_CLIPS_DRAWER_WIDTH,
+} from "./clips-drawer";
+import { useTacticsStore } from "@/stores/tactics-store";
+import {
+	alignTimeToFrame,
+	getFrameDurationTicks,
+} from "@/lib/tactics/analysis";
 import {
 	PreviewViewportProvider,
 	usePreviewViewportState,
@@ -55,7 +65,17 @@ function normalizeWheelDelta({
 
 export function PreviewPanel() {
 	const containerRef = useRef<HTMLDivElement>(null);
-	const { toggleFullscreen } = useFullscreen({ containerRef });
+	const { enterFullscreen, exitFullscreen, isFullscreen, toggleFullscreen } =
+		useFullscreen({
+			containerRef,
+		});
+	const setAnalysisMode = useTacticsStore((state) => state.setAnalysisMode);
+	const setClipsDrawerOpen = useTacticsStore(
+		(state) => state.setClipsDrawerOpen,
+	);
+	const isClipsDrawerOpen = useTacticsStore((state) => state.isClipsDrawerOpen);
+	const fullscreenDrawerInset =
+		isFullscreen && isClipsDrawerOpen ? TACTICAL_CLIPS_DRAWER_WIDTH + 16 : 0;
 
 	return (
 		<div
@@ -64,11 +84,108 @@ export function PreviewPanel() {
 		>
 			<PreviewCanvas
 				containerRef={containerRef}
+				fullscreenDrawerInset={fullscreenDrawerInset}
+				onToggleTacticalMode={() => {
+					if (useTacticsStore.getState().isAnalysisMode) {
+						setAnalysisMode(false);
+						exitFullscreen();
+						return;
+					}
+					setAnalysisMode(true);
+					enterFullscreen();
+				}}
+				onOpenClips={() => setClipsDrawerOpen(true)}
 				onToggleFullscreen={toggleFullscreen}
 			/>
+			<TacticalClipsDrawer />
+			<ClipPlaybackController />
 			<RenderTreeController />
 		</div>
 	);
+}
+
+function ClipPlaybackController() {
+	const editor = useEditor();
+	const currentTime = useEditor((e) => e.playback.getCurrentTime());
+	const isPlaying = useEditor((e) => e.playback.getIsPlaying());
+	const fps = useEditor((e) => e.project.getActive().settings.fps);
+	const clipPlaybackSession = useTacticsStore(
+		(state) => state.clipPlaybackSession,
+	);
+	const consumeClipTacticalPause = useTacticsStore(
+		(state) => state.consumeClipTacticalPause,
+	);
+	const clearClipPlaybackSession = useTacticsStore(
+		(state) => state.clearClipPlaybackSession,
+	);
+	const handledPauseTargetRef = useRef<number | null>(null);
+	const lastPauseKeyRef = useRef<string | null>(null);
+	const frameDuration = useMemo(() => getFrameDurationTicks(fps), [fps]);
+
+	const pauseTarget =
+		clipPlaybackSession == null
+			? null
+			: !clipPlaybackSession.hasPausedForTactical &&
+					clipPlaybackSession.tacticalPauseTime !== null
+				? alignTimeToFrame({
+						time: clipPlaybackSession.tacticalPauseTime,
+						fps,
+					})
+				: alignTimeToFrame({
+						time: clipPlaybackSession.endTime,
+						fps,
+					});
+
+	useEffect(() => {
+		if (!clipPlaybackSession) return;
+		if (
+			currentTime < clipPlaybackSession.startTime - frameDuration ||
+			currentTime > clipPlaybackSession.endTime + frameDuration
+		) {
+			clearClipPlaybackSession();
+		}
+	}, [
+		clearClipPlaybackSession,
+		clipPlaybackSession,
+		currentTime,
+		frameDuration,
+	]);
+
+	useEffect(() => {
+		if (!clipPlaybackSession || pauseTarget == null || !isPlaying) return;
+		const pauseKey = `${clipPlaybackSession.clipId}:${Number(clipPlaybackSession.hasPausedForTactical)}:${pauseTarget}`;
+		if (lastPauseKeyRef.current !== pauseKey) {
+			handledPauseTargetRef.current = null;
+			lastPauseKeyRef.current = pauseKey;
+		}
+		if (currentTime < pauseTarget - frameDuration) return;
+		if (handledPauseTargetRef.current === pauseTarget) return;
+
+		handledPauseTargetRef.current = pauseTarget;
+		editor.playback.seek({ time: pauseTarget });
+		editor.playback.pause();
+
+		if (
+			!clipPlaybackSession.hasPausedForTactical &&
+			clipPlaybackSession.tacticalPauseTime !== null
+		) {
+			consumeClipTacticalPause();
+			return;
+		}
+
+		clearClipPlaybackSession();
+	}, [
+		clearClipPlaybackSession,
+		clipPlaybackSession,
+		consumeClipTacticalPause,
+		currentTime,
+		editor,
+		frameDuration,
+		isPlaying,
+		pauseTarget,
+	]);
+
+	return null;
 }
 
 function RenderTreeController() {
@@ -102,9 +219,15 @@ function RenderTreeController() {
 
 function PreviewCanvas({
 	containerRef,
+	fullscreenDrawerInset,
+	onToggleTacticalMode,
+	onOpenClips,
 	onToggleFullscreen,
 }: {
 	containerRef: React.RefObject<HTMLElement | null>;
+	fullscreenDrawerInset: number;
+	onToggleTacticalMode: () => void;
+	onOpenClips: () => void;
 	onToggleFullscreen: () => void;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -118,6 +241,9 @@ function PreviewCanvas({
 	const activeProject = useEditor((e) => e.project.getActive());
 	const renderTree = useEditor((e) => e.renderer.getRenderTree());
 	const { overlays } = usePreviewStore();
+	const isAnalysisMode = useTacticsStore((state) => state.isAnalysisMode);
+	const activeTacticalTool = useTacticsStore((state) => state.activeTool);
+	const fps = activeProject.settings.fps;
 	const viewport = usePreviewViewportState({
 		canvasHeight: nativeHeight,
 		canvasWidth: nativeWidth,
@@ -130,18 +256,20 @@ function PreviewCanvas({
 		return new CanvasRenderer({
 			width: nativeWidth,
 			height: nativeHeight,
-			fps: activeProject.settings.fps,
+			fps,
 		});
-	}, [nativeWidth, nativeHeight, activeProject.settings.fps.numerator, activeProject.settings.fps.denominator]);
+	}, [nativeWidth, nativeHeight, fps]);
 
 	const render = useCallback(() => {
 		if (canvasRef.current && renderTree && !renderingRef.current) {
-		const renderTime = Math.min(
-			editor.playback.getCurrentTime(),
-			editor.timeline.getLastFrameTime(),
-		);
-		const ticksPerFrame = Math.round(TICKS_PER_SECOND * renderer.fps.denominator / renderer.fps.numerator);
-		const frame = Math.floor(renderTime / ticksPerFrame);
+			const renderTime = Math.min(
+				editor.playback.getCurrentTime(),
+				editor.timeline.getLastFrameTime(),
+			);
+			const ticksPerFrame = Math.round(
+				(TICKS_PER_SECOND * renderer.fps.denominator) / renderer.fps.numerator,
+			);
+			const frame = Math.floor(renderTime / ticksPerFrame);
 
 			if (
 				frame !== lastFrameRef.current ||
@@ -161,7 +289,7 @@ function PreviewCanvas({
 					});
 			}
 		}
-	}, [renderer, renderTree, editor.playback]);
+	}, [renderer, renderTree, editor.playback, editor.timeline]);
 
 	useRafLoop(render);
 
@@ -253,7 +381,15 @@ function PreviewCanvas({
 	return (
 		<PreviewViewportProvider value={viewport}>
 			<div className="flex size-full min-h-0 min-w-0 flex-col">
-				<div className="flex min-h-0 min-w-0 flex-1 p-2 pb-0">
+				<div
+					className="flex min-h-0 min-w-0 flex-1 p-2 pb-0 transition-[padding] duration-200"
+					style={{
+						paddingRight:
+							fullscreenDrawerInset > 0
+								? `${fullscreenDrawerInset + 8}px`
+								: undefined,
+					}}
+				>
 					<ContextMenu>
 						<ContextMenuTrigger asChild>
 							<div
@@ -276,8 +412,20 @@ function PreviewCanvas({
 												: activeProject?.settings.background.color,
 									}}
 								/>
-								<GuideOverlay />
-								<PreviewInteractionOverlay />
+								{isAnalysisMode ? (
+									<>
+										<GuideOverlay />
+										{activeTacticalTool === "select" && (
+											<PreviewInteractionOverlay />
+										)}
+										<TacticsAnalysisOverlay />
+									</>
+								) : (
+									<>
+										<GuideOverlay />
+										<PreviewInteractionOverlay />
+									</>
+								)}
 								{overlays.bookmarks && <BookmarkNoteOverlay />}
 							</div>
 						</ContextMenuTrigger>
@@ -287,7 +435,12 @@ function PreviewCanvas({
 						/>
 					</ContextMenu>
 				</div>
-				<PreviewToolbar onToggleFullscreen={onToggleFullscreen} />
+				<PreviewToolbar
+					isTacticalMode={isAnalysisMode}
+					onToggleTacticalMode={onToggleTacticalMode}
+					onOpenClips={onOpenClips}
+					onToggleFullscreen={onToggleFullscreen}
+				/>
 			</div>
 		</PreviewViewportProvider>
 	);

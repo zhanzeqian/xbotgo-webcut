@@ -14,9 +14,11 @@ import {
 	ColorsIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { Target } from "lucide-react";
 
 export const TAB_KEYS = [
 	"media",
+	"tactics",
 	"sounds",
 	"text",
 	"stickers",
@@ -40,6 +42,10 @@ export const tabs = {
 	media: {
 		icon: createHugeiconsIcon({ icon: Folder03Icon }),
 		label: "Media",
+	},
+	tactics: {
+		icon: Target,
+		label: "Sports tactics",
 	},
 	sounds: {
 		icon: createHugeiconsIcon({ icon: HeadphonesIcon }),

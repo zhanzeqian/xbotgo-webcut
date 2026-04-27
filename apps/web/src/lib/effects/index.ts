@@ -6,7 +6,11 @@ import type { Effect, EffectDefinition, EffectPass } from "@/lib/effects/types";
 import { VISUAL_ELEMENT_TYPES } from "@/lib/timeline";
 
 export { effectsRegistry } from "./registry";
-export { registerDefaultEffects } from "./definitions";
+export {
+	registerDefaultEffects,
+	TACTICAL_MAGNIFIER_EFFECT,
+	TACTICAL_ZOOM_EFFECT,
+} from "./definitions";
 
 export function resolveEffectPasses({
 	definition,

@@ -3,7 +3,7 @@ import { OcDataBuddyIcon, OcMarbleIcon } from "@/components/icons";
 export const SITE_URL = "https://opencut.app";
 
 export const SITE_INFO = {
-	title: "OpenCut",
+	title: "XbotgoCut",
 	description:
 		"A simple but powerful video editor that gets the job done. In your browser.",
 	url: SITE_URL,
@@ -23,13 +23,13 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
 	{
 		name: "Marble",
 		description:
-			"Modern headless CMS for content management and the blog for OpenCut",
+			"Modern headless CMS for content management and the blog for XbotgoCut",
 		url: "https://marblecms.com?utm_source=opencut",
 		icon: OcMarbleIcon,
 	},
 	{
 		name: "Databuddy",
-		description: "GDPR compliant analytics and user insights for OpenCut",
+		description: "GDPR compliant analytics and user insights for XbotgoCut",
 		url: "https://databuddy.cc?utm_source=opencut",
 		icon: OcDataBuddyIcon,
 	},
@@ -63,7 +63,7 @@ export const SPONSORS: Sponsor[] = [
 		name: "Vercel",
 		url: "https://vercel.com?utm_source=opencut",
 		logo: "/logos/others/vercel.svg",
-		description: "Platform where we deploy and host OpenCut.",
+		description: "Platform where we deploy and host XbotgoCut.",
 		invertOnDark: true,
 	},
 ];

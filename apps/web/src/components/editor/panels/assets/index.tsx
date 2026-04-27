@@ -10,12 +10,14 @@ import { SoundsView } from "./views/sounds";
 import { StickersView } from "./views/stickers";
 import { TextView } from "./views/text";
 import { EffectsView } from "./views/effects";
+import { TacticsView } from "./views/tactics";
 
 export function AssetsPanel() {
 	const { activeTab } = useAssetsPanelStore();
 
 	const viewMap: Record<Tab, React.ReactNode> = {
 		media: <MediaView />,
+		tactics: <TacticsView />,
 		sounds: <SoundsView />,
 		text: <TextView />,
 		stickers: <StickersView />,

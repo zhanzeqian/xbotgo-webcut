@@ -1,5 +1,5 @@
 import type { EditorCore } from "@/core";
-import type { SceneTracks, TScene } from "@/lib/timeline";
+import type { SceneTracks, TacticalClip, TScene } from "@/lib/timeline";
 import { storageService } from "@/services/storage/service";
 import {
 	getMainScene,
@@ -169,6 +169,26 @@ export class ScenesManager {
 		});
 	}
 
+	addClip({ clip }: { clip: TacticalClip }): void {
+		const activeScene = this.getActiveScene();
+		this.updateActiveScene({
+			updates: {
+				clips: [...(activeScene.clips ?? []), clip].sort(
+					(a, b) => a.startTime - b.startTime || a.createdAt - b.createdAt,
+				),
+			},
+		});
+	}
+
+	removeClip({ clipId }: { clipId: string }): void {
+		const activeScene = this.getActiveScene();
+		this.updateActiveScene({
+			updates: {
+				clips: (activeScene.clips ?? []).filter((clip) => clip.id !== clipId),
+			},
+		});
+	}
+
 	async loadProjectScenes({ projectId }: { projectId: string }): Promise<void> {
 		try {
 			const result = await storageService.loadProject({ id: projectId });
@@ -289,17 +309,17 @@ export class ScenesManager {
 		});
 	}
 
-	updateSceneTracks({ tracks }: { tracks: SceneTracks }): void {
+	private updateActiveScene({ updates }: { updates: Partial<TScene> }): void {
 		if (!this.active) return;
 
 		const updatedScene: TScene = {
 			...this.active,
-			tracks,
+			...updates,
 			updatedAt: new Date(),
 		};
 
-		this.list = this.list.map((s) =>
-			s.id === this.active?.id ? updatedScene : s,
+		this.list = this.list.map((scene) =>
+			scene.id === this.active?.id ? updatedScene : scene,
 		);
 		this.active = updatedScene;
 		this.notify();
@@ -316,5 +336,9 @@ export class ScenesManager {
 			};
 			this.editor.project.setActiveProject({ project: updatedProject });
 		}
+	}
+
+	updateSceneTracks({ tracks }: { tracks: SceneTracks }): void {
+		this.updateActiveScene({ updates: { tracks } });
 	}
 }

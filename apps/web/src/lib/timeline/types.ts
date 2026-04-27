@@ -16,12 +16,22 @@ export interface Bookmark {
 	duration?: number;
 }
 
+export interface TacticalClip {
+	id: string;
+	tag: string;
+	description?: string;
+	startTime: number;
+	endTime: number;
+	createdAt: number;
+}
+
 export interface TScene {
 	id: string;
 	name: string;
 	isMain: boolean;
 	tracks: SceneTracks;
 	bookmarks: Bookmark[];
+	clips: TacticalClip[];
 	createdAt: Date;
 	updatedAt: Date;
 }

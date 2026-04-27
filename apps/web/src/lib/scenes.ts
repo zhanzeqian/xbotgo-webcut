@@ -40,6 +40,7 @@ export function buildDefaultScene({
 			audio: [],
 		},
 		bookmarks: [],
+		clips: [],
 		createdAt: new Date(),
 		updatedAt: new Date(),
 	};
