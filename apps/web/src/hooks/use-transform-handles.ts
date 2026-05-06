@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePreviewViewport } from "@/components/editor/panels/preview/preview-viewport";
-import type { OnSnapLinesChange } from "@/hooks/use-preview-interaction";
+import type {
+	OnSnapLinesChange,
+	PreviewElementFilter,
+} from "@/hooks/use-preview-interaction";
 import { useEditor } from "@/hooks/use-editor";
 import { useShiftKey } from "@/hooks/use-shift-key";
 import {
@@ -116,8 +119,10 @@ function getCornerDistance({
 }
 
 export function useTransformHandles({
+	elementFilter,
 	onSnapLinesChange,
 }: {
+	elementFilter?: PreviewElementFilter;
 	onSnapLinesChange?: OnSnapLinesChange;
 }) {
 	const editor = useEditor();
@@ -148,7 +153,7 @@ export function useTransformHandles({
 		currentTime,
 		canvasSize,
 		mediaAssets,
-	});
+	}).filter((entry) => elementFilter?.(entry.element) ?? true);
 
 	const selectedWithBounds: ElementWithBounds | null =
 		selectedElements.length === 1

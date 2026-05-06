@@ -27,24 +27,36 @@ import { PREVIEW_ZOOM_PRESETS } from "@/lib/preview/constants";
 import { usePreviewViewport } from "./preview-viewport";
 import { GridPopover } from "./guide-popover";
 import { usePreviewStore } from "@/stores/preview-store";
-import { Clapperboard, Target } from "lucide-react";
+import { CircleDot, Clapperboard, Target } from "lucide-react";
 
 export function PreviewToolbar({
+	fullscreenDrawerInset,
 	isTacticalMode,
 	onToggleTacticalMode,
 	onOpenClips,
+	onOpenEvents,
 	onToggleFullscreen,
 }: {
+	fullscreenDrawerInset: number;
 	isTacticalMode: boolean;
 	onToggleTacticalMode: () => void;
 	onOpenClips: () => void;
+	onOpenEvents: () => void;
 	onToggleFullscreen: () => void;
 }) {
 	const activeGuide = usePreviewStore((state) => state.activeGuide);
 	const activeGuideDefinition = getGuideById(activeGuide);
 
 	return (
-		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5">
+		<div
+			className="grid grid-cols-[1fr_auto_1fr] items-center px-5 pt-5 pb-3 transition-[padding] duration-200"
+			style={{
+				paddingRight:
+					fullscreenDrawerInset > 0
+						? `${fullscreenDrawerInset + 20}px`
+						: undefined,
+			}}
+		>
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
@@ -56,10 +68,26 @@ export function PreviewToolbar({
 					<Target className="size-4" />
 					{isTacticalMode ? "Exit tactical analysis" : "Tactical analysis"}
 				</Button>
-				<Button variant="outline" className="rounded-md" onClick={onOpenClips}>
-					<Clapperboard className="size-4" />
-					Clips
-				</Button>
+				{isTacticalMode && (
+					<>
+						<Button
+							variant="outline"
+							className="rounded-md"
+							onClick={onOpenClips}
+						>
+							<Clapperboard className="size-4" />
+							Clips
+						</Button>
+						<Button
+							variant="outline"
+							className="rounded-md"
+							onClick={onOpenEvents}
+						>
+							<CircleDot className="size-4" />
+							Events
+						</Button>
+					</>
+				)}
 				<Separator orientation="vertical" className="h-4" />
 				<ZoomSelect />
 				<Separator orientation="vertical" className="h-4" />

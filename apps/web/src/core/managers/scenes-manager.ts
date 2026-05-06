@@ -1,5 +1,10 @@
 import type { EditorCore } from "@/core";
-import type { SceneTracks, TacticalClip, TScene } from "@/lib/timeline";
+import type {
+	SceneTracks,
+	TacticalClip,
+	TacticalEvent,
+	TScene,
+} from "@/lib/timeline";
 import { storageService } from "@/services/storage/service";
 import {
 	getMainScene,
@@ -185,6 +190,47 @@ export class ScenesManager {
 		this.updateActiveScene({
 			updates: {
 				clips: (activeScene.clips ?? []).filter((clip) => clip.id !== clipId),
+			},
+		});
+	}
+
+	addEvent({ event }: { event: TacticalEvent }): void {
+		const activeScene = this.getActiveScene();
+		this.updateActiveScene({
+			updates: {
+				events: [...(activeScene.events ?? []), event].sort(
+					(a, b) => a.time - b.time || a.createdAt - b.createdAt,
+				),
+			},
+		});
+	}
+
+	updateEvent({
+		eventId,
+		updates,
+	}: {
+		eventId: string;
+		updates: Partial<Pick<TacticalEvent, "tag" | "location">>;
+	}): void {
+		const activeScene = this.getActiveScene();
+		this.updateActiveScene({
+			updates: {
+				events: (activeScene.events ?? [])
+					.map((event) =>
+						event.id === eventId ? { ...event, ...updates } : event,
+					)
+					.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt),
+			},
+		});
+	}
+
+	removeEvent({ eventId }: { eventId: string }): void {
+		const activeScene = this.getActiveScene();
+		this.updateActiveScene({
+			updates: {
+				events: (activeScene.events ?? []).filter(
+					(event) => event.id !== eventId,
+				),
 			},
 		});
 	}

@@ -10,7 +10,10 @@ import {
 	type Corner,
 	type Edge,
 } from "@/lib/preview/element-bounds";
-import type { OnSnapLinesChange } from "@/hooks/use-preview-interaction";
+import type {
+	OnSnapLinesChange,
+	PreviewElementFilter,
+} from "@/hooks/use-preview-interaction";
 import {
 	BoundingBoxOutline,
 	CornerHandle,
@@ -29,8 +32,10 @@ const CORNERS: Corner[] = [
 const EDGES: Edge[] = ["right", "left", "bottom"];
 
 export function TransformHandles({
+	elementFilter,
 	onSnapLinesChange,
 }: {
+	elementFilter?: PreviewElementFilter;
 	onSnapLinesChange?: OnSnapLinesChange;
 }) {
 	const viewport = usePreviewViewport();
@@ -42,7 +47,7 @@ export function TransformHandles({
 		handleRotationPointerDown,
 		handlePointerMove,
 		handlePointerUp,
-	} = useTransformHandles({ onSnapLinesChange });
+	} = useTransformHandles({ elementFilter, onSnapLinesChange });
 
 	if (!hasVisualSelection || !selectedWithBounds) return null;
 

@@ -29,6 +29,7 @@ import type {
 	Bookmark,
 	SceneTracks,
 	TacticalClip,
+	TacticalEvent,
 	TScene,
 } from "@/lib/timeline";
 import { TICKS_PER_SECOND } from "@/lib/wasm";
@@ -89,6 +90,47 @@ function normalizeClips({ raw }: { raw: unknown }): TacticalClip[] {
 		})
 		.filter((clip): clip is TacticalClip => clip !== null)
 		.sort((a, b) => a.startTime - b.startTime || a.createdAt - b.createdAt);
+}
+
+function normalizeEvents({ raw }: { raw: unknown }): TacticalEvent[] {
+	if (!Array.isArray(raw)) return [];
+	return raw
+		.map((item): TacticalEvent | null => {
+			const obj = item as Record<string, unknown>;
+			if (
+				typeof obj !== "object" ||
+				obj === null ||
+				typeof obj.id !== "string" ||
+				typeof obj.tag !== "string" ||
+				typeof obj.time !== "number"
+			) {
+				return null;
+			}
+			return {
+				id: obj.id,
+				tag: obj.tag,
+				time: normalizeDurationTicks({ duration: obj.time }),
+				...(typeof obj.location === "object" &&
+					obj.location !== null &&
+					typeof (obj.location as Record<string, unknown>).x === "number" &&
+					typeof (obj.location as Record<string, unknown>).y === "number" && {
+						location: {
+							x: Math.max(
+								0,
+								Math.min(1, (obj.location as Record<string, number>).x),
+							),
+							y: Math.max(
+								0,
+								Math.min(1, (obj.location as Record<string, number>).y),
+							),
+						},
+					}),
+				createdAt:
+					typeof obj.createdAt === "number" ? obj.createdAt : Date.now(),
+			};
+		})
+		.filter((event): event is TacticalEvent => event !== null)
+		.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
 }
 
 function normalizeDurationTicks({ duration }: { duration: number }): number {
@@ -273,6 +315,7 @@ class StorageService {
 			tracks: this.stripAudioBuffers({ tracks: scene.tracks }),
 			bookmarks: scene.bookmarks,
 			clips: scene.clips ?? [],
+			events: scene.events ?? [],
 			createdAt: scene.createdAt.toISOString(),
 			updatedAt: scene.updatedAt.toISOString(),
 		}));
@@ -314,6 +357,7 @@ class StorageService {
 				tracks: normalizeSceneTracks({ tracks: scene.tracks }),
 				bookmarks: normalizeBookmarks({ raw: scene.bookmarks }),
 				clips: normalizeClips({ raw: scene.clips }),
+				events: normalizeEvents({ raw: scene.events }),
 				createdAt: new Date(scene.createdAt),
 				updatedAt: new Date(scene.updatedAt),
 			})) ?? [];

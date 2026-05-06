@@ -3,7 +3,7 @@ import { useEditor } from "@/hooks/use-editor";
 import { useShiftKey } from "@/hooks/use-shift-key";
 import { usePreviewViewport } from "@/components/editor/panels/preview/preview-viewport";
 import type { Transform } from "@/lib/rendering";
-import type { ElementRef, TextElement } from "@/lib/timeline";
+import type { ElementRef, TextElement, TimelineElement } from "@/lib/timeline";
 import {
 	getVisibleElementsWithBounds,
 	type ElementWithBounds,
@@ -22,6 +22,7 @@ import {
 import { registerCanceller } from "@/lib/cancel-interaction";
 
 export type OnSnapLinesChange = (lines: SnapLine[]) => void;
+export type PreviewElementFilter = (element: TimelineElement) => boolean;
 
 const MIN_DRAG_DISTANCE = 0.5;
 
@@ -93,9 +94,11 @@ function buildDragSelection({
 }
 
 export function usePreviewInteraction({
+	elementFilter,
 	onSnapLinesChange,
 	isMaskMode = false,
 }: {
+	elementFilter?: PreviewElementFilter;
 	onSnapLinesChange?: OnSnapLinesChange;
 	isMaskMode?: boolean;
 }) {
@@ -196,7 +199,7 @@ export function usePreviewInteraction({
 				currentTime,
 				canvasSize,
 				mediaAssets,
-			});
+			}).filter((entry) => elementFilter?.(entry.element) ?? true);
 
 			const hit = hitTest({
 				canvasX: startPos.x,
@@ -223,7 +226,7 @@ export function usePreviewInteraction({
 				originalOpacity: textElement.opacity,
 			});
 		},
-		[editor, editingText, isMaskMode, viewport],
+		[editor, editingText, elementFilter, isMaskMode, viewport],
 	);
 
 	const handlePointerDown = useCallback(
@@ -254,7 +257,7 @@ export function usePreviewInteraction({
 				currentTime,
 				canvasSize,
 				mediaAssets,
-			});
+			}).filter((entry) => elementFilter?.(entry.element) ?? true);
 
 			const hits = getHitElements({
 				canvasX: startPos.x,
@@ -278,7 +281,7 @@ export function usePreviewInteraction({
 			};
 			currentTarget.setPointerCapture(pointerId);
 		},
-		[editor, editingText, isMaskMode, viewport],
+		[editor, editingText, elementFilter, isMaskMode, viewport],
 	);
 
 	const handlePointerMove = useCallback(
@@ -323,8 +326,9 @@ export function usePreviewInteraction({
 				const elementsWithTracks = editor.timeline.getElementsWithTracks({
 					elements: dragSelection,
 				});
-				const draggableElements = elementsWithTracks.filter(({ element }) =>
-					isVisualElement(element),
+				const draggableElements = elementsWithTracks.filter(
+					({ element }) =>
+						isVisualElement(element) && (elementFilter?.(element) ?? true),
 				);
 
 				if (draggableElements.length === 0) {
@@ -416,7 +420,14 @@ export function usePreviewInteraction({
 
 			editor.timeline.previewElements({ updates });
 		},
-		[editor, isShiftHeldRef, onSnapLinesChange, releaseCapturedPointer, viewport],
+		[
+			editor,
+			elementFilter,
+			isShiftHeldRef,
+			onSnapLinesChange,
+			releaseCapturedPointer,
+			viewport,
+		],
 	);
 
 	const handlePointerUp = useCallback(

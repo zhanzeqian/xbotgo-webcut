@@ -59,7 +59,19 @@ export function getClipTacticalPauseTimes({
 	clipEndTime: number;
 	fps: FrameRate;
 }): number[] {
-	const pauseTimes = new Set<number>();
+	return getTacticalAnalysisTimes({ tracks, fps }).filter(
+		(frameTime) => frameTime >= clipStartTime && frameTime <= clipEndTime,
+	);
+}
+
+export function getTacticalAnalysisTimes({
+	tracks,
+	fps,
+}: {
+	tracks: SceneTracks;
+	fps: FrameRate;
+}): number[] {
+	const times = new Set<number>();
 
 	for (const track of tracks.overlay) {
 		if (track.type !== "graphic" && track.type !== "effect") {
@@ -69,10 +81,9 @@ export function getClipTacticalPauseTimes({
 		for (const element of track.elements) {
 			if (!isTacticalAnalysisElement(element)) continue;
 			const frameTime = alignTimeToFrame({ time: element.startTime, fps });
-			if (frameTime < clipStartTime || frameTime > clipEndTime) continue;
-			pauseTimes.add(frameTime);
+			times.add(frameTime);
 		}
 	}
 
-	return [...pauseTimes].sort((a, b) => a - b);
+	return [...times].sort((a, b) => a - b);
 }

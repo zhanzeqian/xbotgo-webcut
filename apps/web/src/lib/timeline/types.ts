@@ -25,6 +25,17 @@ export interface TacticalClip {
 	createdAt: number;
 }
 
+export interface TacticalEvent {
+	id: string;
+	tag: string;
+	time: number;
+	location?: {
+		x: number;
+		y: number;
+	};
+	createdAt: number;
+}
+
 export interface TScene {
 	id: string;
 	name: string;
@@ -32,6 +43,7 @@ export interface TScene {
 	tracks: SceneTracks;
 	bookmarks: Bookmark[];
 	clips: TacticalClip[];
+	events: TacticalEvent[];
 	createdAt: Date;
 	updatedAt: Date;
 }

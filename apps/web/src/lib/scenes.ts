@@ -41,6 +41,7 @@ export function buildDefaultScene({
 		},
 		bookmarks: [],
 		clips: [],
+		events: [],
 		createdAt: new Date(),
 		updatedAt: new Date(),
 	};

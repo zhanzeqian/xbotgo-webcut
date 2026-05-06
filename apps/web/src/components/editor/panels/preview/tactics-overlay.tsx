@@ -21,8 +21,7 @@ import {
 	buildGraphicElement,
 } from "@/lib/timeline/element-utils";
 import { TACTICAL_MAGNIFIER_EFFECT } from "@/lib/effects";
-import { TICKS_PER_SECOND } from "@/lib/wasm";
-import { alignTimeToFrame } from "@/lib/tactics/analysis";
+import { alignTimeToFrame, getFrameDurationTicks } from "@/lib/tactics/analysis";
 import { cn } from "@/utils/ui";
 
 const GRAPHIC_SOURCE_SIZE = 512;
@@ -33,7 +32,6 @@ const MIN_SPOTLIGHT_HEIGHT = 160;
 const TARGET_ARROW_STROKE_PX = 7;
 const TARGET_FREEHAND_STROKE_PX = 6;
 const TARGET_ARROW_HEAD_PX = 24;
-const TACTICAL_ANALYSIS_DURATION = TICKS_PER_SECOND;
 
 type CanvasPoint = { x: number; y: number };
 
@@ -199,6 +197,7 @@ export function TacticsAnalysisOverlay() {
 				time: editor.playback.getCurrentTime(),
 				fps,
 			});
+			const duration = getFrameDurationTicks(fps);
 			let definitionId = "";
 			let name = "";
 			let params: ParamValues = {};
@@ -278,7 +277,7 @@ export function TacticsAnalysisOverlay() {
 				const element = buildEffectElement({
 					effectType: TACTICAL_MAGNIFIER_EFFECT,
 					startTime,
-					duration: TACTICAL_ANALYSIS_DURATION,
+					duration,
 				});
 				element.params = {
 					...element.params,
@@ -302,7 +301,7 @@ export function TacticsAnalysisOverlay() {
 				startTime,
 				params,
 			});
-			element.duration = TACTICAL_ANALYSIS_DURATION;
+			element.duration = duration;
 			element.transform = buildTransform({
 				bounds,
 				canvasWidth: canvasSize.width,

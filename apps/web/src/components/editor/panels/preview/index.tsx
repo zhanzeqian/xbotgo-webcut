@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useDeepCompareEffect from "use-deep-compare-effect";
 import { useEditor } from "@/hooks/use-editor";
 import { useRafLoop } from "@/hooks/use-raf-loop";
@@ -20,17 +20,22 @@ import { PreviewToolbar } from "./toolbar";
 import { TacticsAnalysisOverlay } from "./tactics-overlay";
 import {
 	TacticalClipsDrawer,
+	TacticalEventsDrawer,
 	TACTICAL_CLIPS_DRAWER_WIDTH,
 } from "./clips-drawer";
 import { useTacticsStore } from "@/stores/tactics-store";
 import {
 	alignTimeToFrame,
 	getFrameDurationTicks,
+	getTacticalAnalysisTimes,
+	isTacticalAnalysisElement,
 } from "@/lib/tactics/analysis";
 import {
 	PreviewViewportProvider,
+	usePreviewViewport,
 	usePreviewViewportState,
 } from "./preview-viewport";
+import { cn } from "@/utils/ui";
 
 function usePreviewSize() {
 	const canvasSize = useEditor(
@@ -64,6 +69,7 @@ function normalizeWheelDelta({
 }
 
 export function PreviewPanel() {
+	const editor = useEditor();
 	const containerRef = useRef<HTMLDivElement>(null);
 	const { enterFullscreen, exitFullscreen, isFullscreen, toggleFullscreen } =
 		useFullscreen({
@@ -73,9 +79,55 @@ export function PreviewPanel() {
 	const setClipsDrawerOpen = useTacticsStore(
 		(state) => state.setClipsDrawerOpen,
 	);
+	const setEventsDrawerOpen = useTacticsStore(
+		(state) => state.setEventsDrawerOpen,
+	);
+	const isAnalysisMode = useTacticsStore((state) => state.isAnalysisMode);
 	const isClipsDrawerOpen = useTacticsStore((state) => state.isClipsDrawerOpen);
+	const isEventsDrawerOpen = useTacticsStore(
+		(state) => state.isEventsDrawerOpen,
+	);
 	const fullscreenDrawerInset =
-		isFullscreen && isClipsDrawerOpen ? TACTICAL_CLIPS_DRAWER_WIDTH + 16 : 0;
+		isFullscreen && (isClipsDrawerOpen || isEventsDrawerOpen)
+			? TACTICAL_CLIPS_DRAWER_WIDTH + 16
+			: 0;
+
+	useEffect(() => {
+		const handleFullscreenChange = () => {
+			if (
+				useTacticsStore.getState().isAnalysisMode &&
+				document.fullscreenElement !== containerRef.current
+			) {
+				setAnalysisMode(false);
+			}
+		};
+
+		document.addEventListener("fullscreenchange", handleFullscreenChange);
+		return () => {
+			document.removeEventListener("fullscreenchange", handleFullscreenChange);
+		};
+	}, [setAnalysisMode]);
+
+	useEffect(() => {
+		if (!isAnalysisMode) return;
+
+		const selectedElements = editor.selection.getSelectedElements();
+		const tacticalSelectedElements = editor.timeline
+			.getElementsWithTracks({
+				elements: selectedElements,
+			})
+			.filter(({ element }) => isTacticalAnalysisElement(element))
+			.map(({ element, track }) => ({
+				trackId: track.id,
+				elementId: element.id,
+			}));
+
+		if (tacticalSelectedElements.length === selectedElements.length) return;
+
+		editor.selection.setSelectedElements({
+			elements: tacticalSelectedElements,
+		});
+	}, [editor, isAnalysisMode]);
 
 	return (
 		<div
@@ -86,7 +138,7 @@ export function PreviewPanel() {
 				containerRef={containerRef}
 				fullscreenDrawerInset={fullscreenDrawerInset}
 				onToggleTacticalMode={() => {
-					if (useTacticsStore.getState().isAnalysisMode) {
+					if (isAnalysisMode) {
 						setAnalysisMode(false);
 						exitFullscreen();
 						return;
@@ -95,9 +147,11 @@ export function PreviewPanel() {
 					enterFullscreen();
 				}}
 				onOpenClips={() => setClipsDrawerOpen(true)}
+				onOpenEvents={() => setEventsDrawerOpen(true)}
 				onToggleFullscreen={toggleFullscreen}
 			/>
 			<TacticalClipsDrawer />
+			<TacticalEventsDrawer />
 			<ClipPlaybackController />
 			<RenderTreeController />
 		</div>
@@ -106,14 +160,16 @@ export function PreviewPanel() {
 
 function ClipPlaybackController() {
 	const editor = useEditor();
-	const currentTime = useEditor((e) => e.playback.getCurrentTime());
+	const [currentTime, setCurrentTime] = useState(() =>
+		editor.playback.getCurrentTime(),
+	);
 	const isPlaying = useEditor((e) => e.playback.getIsPlaying());
 	const fps = useEditor((e) => e.project.getActive().settings.fps);
 	const clipPlaybackSession = useTacticsStore(
 		(state) => state.clipPlaybackSession,
 	);
-	const consumeClipTacticalPause = useTacticsStore(
-		(state) => state.consumeClipTacticalPause,
+	const consumeClipPauseTarget = useTacticsStore(
+		(state) => state.consumeClipPauseTarget,
 	);
 	const clearClipPlaybackSession = useTacticsStore(
 		(state) => state.clearClipPlaybackSession,
@@ -125,16 +181,27 @@ function ClipPlaybackController() {
 	const pauseTarget =
 		clipPlaybackSession == null
 			? null
-			: !clipPlaybackSession.hasPausedForTactical &&
-					clipPlaybackSession.tacticalPauseTime !== null
-				? alignTimeToFrame({
-						time: clipPlaybackSession.tacticalPauseTime,
-						fps,
-					})
-				: alignTimeToFrame({
-						time: clipPlaybackSession.endTime,
-						fps,
-					});
+			: (clipPlaybackSession.pauseTargets[
+					clipPlaybackSession.nextPauseIndex
+				] ?? null);
+
+	useEffect(() => {
+		const handlePlaybackTime = (event: Event) => {
+			setCurrentTime((event as CustomEvent<{ time: number }>).detail.time);
+		};
+
+		window.addEventListener("playback-update", handlePlaybackTime);
+		window.addEventListener("playback-seek", handlePlaybackTime);
+		return () => {
+			window.removeEventListener("playback-update", handlePlaybackTime);
+			window.removeEventListener("playback-seek", handlePlaybackTime);
+		};
+	}, []);
+
+	useEffect(() => {
+		handledPauseTargetRef.current = null;
+		lastPauseKeyRef.current = null;
+	}, [clipPlaybackSession]);
 
 	useEffect(() => {
 		if (!clipPlaybackSession) return;
@@ -153,12 +220,12 @@ function ClipPlaybackController() {
 
 	useEffect(() => {
 		if (!clipPlaybackSession || pauseTarget == null || !isPlaying) return;
-		const pauseKey = `${clipPlaybackSession.clipId}:${Number(clipPlaybackSession.hasPausedForTactical)}:${pauseTarget}`;
+		const pauseKey = `${clipPlaybackSession.clipId}:${clipPlaybackSession.nextPauseIndex}:${pauseTarget}`;
 		if (lastPauseKeyRef.current !== pauseKey) {
 			handledPauseTargetRef.current = null;
 			lastPauseKeyRef.current = pauseKey;
 		}
-		if (currentTime < pauseTarget - frameDuration) return;
+		if (currentTime < pauseTarget) return;
 		if (handledPauseTargetRef.current === pauseTarget) return;
 
 		handledPauseTargetRef.current = pauseTarget;
@@ -166,10 +233,10 @@ function ClipPlaybackController() {
 		editor.playback.pause();
 
 		if (
-			!clipPlaybackSession.hasPausedForTactical &&
-			clipPlaybackSession.tacticalPauseTime !== null
+			clipPlaybackSession.nextPauseIndex <
+			clipPlaybackSession.pauseTargets.length - 1
 		) {
-			consumeClipTacticalPause();
+			consumeClipPauseTarget();
 			return;
 		}
 
@@ -177,7 +244,7 @@ function ClipPlaybackController() {
 	}, [
 		clearClipPlaybackSession,
 		clipPlaybackSession,
-		consumeClipTacticalPause,
+		consumeClipPauseTarget,
 		currentTime,
 		editor,
 		frameDuration,
@@ -222,12 +289,14 @@ function PreviewCanvas({
 	fullscreenDrawerInset,
 	onToggleTacticalMode,
 	onOpenClips,
+	onOpenEvents,
 	onToggleFullscreen,
 }: {
 	containerRef: React.RefObject<HTMLElement | null>;
 	fullscreenDrawerInset: number;
 	onToggleTacticalMode: () => void;
 	onOpenClips: () => void;
+	onOpenEvents: () => void;
 	onToggleFullscreen: () => void;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -244,10 +313,11 @@ function PreviewCanvas({
 	const isAnalysisMode = useTacticsStore((state) => state.isAnalysisMode);
 	const activeTacticalTool = useTacticsStore((state) => state.activeTool);
 	const fps = activeProject.settings.fps;
+	const tacticalTimelineInset = isAnalysisMode ? 34 : 0;
 	const viewport = usePreviewViewportState({
 		canvasHeight: nativeHeight,
 		canvasWidth: nativeWidth,
-		viewportHeight: viewportSize.height,
+		viewportHeight: Math.max(0, viewportSize.height - tacticalTimelineInset),
 		viewportRef,
 		viewportWidth: viewportSize.width,
 	});
@@ -415,8 +485,11 @@ function PreviewCanvas({
 								{isAnalysisMode ? (
 									<>
 										<GuideOverlay />
+										<TacticalTimelineOverlay />
 										{activeTacticalTool === "select" && (
-											<PreviewInteractionOverlay />
+											<PreviewInteractionOverlay
+												elementFilter={isTacticalAnalysisElement}
+											/>
 										)}
 										<TacticsAnalysisOverlay />
 									</>
@@ -436,12 +509,153 @@ function PreviewCanvas({
 					</ContextMenu>
 				</div>
 				<PreviewToolbar
+					fullscreenDrawerInset={fullscreenDrawerInset}
 					isTacticalMode={isAnalysisMode}
 					onToggleTacticalMode={onToggleTacticalMode}
 					onOpenClips={onOpenClips}
+					onOpenEvents={onOpenEvents}
 					onToggleFullscreen={onToggleFullscreen}
 				/>
 			</div>
 		</PreviewViewportProvider>
+	);
+}
+
+function TacticalTimelineOverlay() {
+	const editor = useEditor();
+	const viewport = usePreviewViewport();
+	const activeScene = useEditor((e) => e.scenes.getActiveScene());
+	const fps = useEditor((e) => e.project.getActive().settings.fps);
+	const totalDuration = useEditor((e) => e.timeline.getTotalDuration());
+	const [currentTime, setCurrentTime] = useState(() =>
+		editor.playback.getCurrentTime(),
+	);
+
+	useEffect(() => {
+		const handlePlaybackTime = (event: Event) => {
+			setCurrentTime((event as CustomEvent<{ time: number }>).detail.time);
+		};
+
+		window.addEventListener("playback-update", handlePlaybackTime);
+		window.addEventListener("playback-seek", handlePlaybackTime);
+		return () => {
+			window.removeEventListener("playback-update", handlePlaybackTime);
+			window.removeEventListener("playback-seek", handlePlaybackTime);
+		};
+	}, []);
+
+	const tacticalTimes = useMemo(
+		() => getTacticalAnalysisTimes({ tracks: activeScene.tracks, fps }),
+		[activeScene.tracks, fps],
+	);
+	const eventTimes = useMemo(
+		() =>
+			(activeScene.events ?? []).map((event) =>
+				alignTimeToFrame({ time: event.time, fps }),
+			),
+		[activeScene.events, fps],
+	);
+	const markerTimes = useMemo(
+		() => [...new Set([...tacticalTimes, ...eventTimes])].sort((a, b) => a - b),
+		[tacticalTimes, eventTimes],
+	);
+
+	if (totalDuration <= 0 || viewport.sceneWidth <= 0) return null;
+
+	const currentPercent = Math.max(
+		0,
+		Math.min(100, (currentTime / totalDuration) * 100),
+	);
+
+	const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+		if (event.button !== 0) return;
+		const rect = event.currentTarget.getBoundingClientRect();
+		const percent = Math.max(
+			0,
+			Math.min(1, (event.clientX - rect.left) / rect.width),
+		);
+		editor.playback.seek({ time: Math.round(totalDuration * percent) });
+		event.preventDefault();
+		event.stopPropagation();
+	};
+
+	return (
+		<div
+			className="absolute z-60"
+			style={{
+				left: viewport.sceneLeft,
+				top: viewport.sceneTop + viewport.sceneHeight + 8,
+				width: viewport.sceneWidth,
+			}}
+		>
+			<div
+				className="group relative h-6 cursor-pointer"
+				onPointerDown={handlePointerDown}
+				onContextMenu={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+				}}
+			>
+				<div className="absolute top-1/2 right-0 left-0 h-1 -translate-y-1/2 rounded-full bg-black/45 shadow-[0_0_0_1px_rgba(255,255,255,0.16)]" />
+				<div
+					className="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-white/80"
+					style={{ width: `${currentPercent}%` }}
+				/>
+				{markerTimes.map((time) => {
+					const markerPercent = Math.max(
+						0,
+						Math.min(100, (time / totalDuration) * 100),
+					);
+					const clipTags = [
+						...new Set(
+							(activeScene.clips ?? [])
+								.filter(
+									(clip) => time >= clip.startTime && time <= clip.endTime,
+								)
+								.map((clip) => clip.tag),
+						),
+					];
+					const eventTags = [
+						...new Set(
+							(activeScene.events ?? [])
+								.filter(
+									(event) =>
+										alignTimeToFrame({ time: event.time, fps }) === time,
+								)
+								.map((event) => event.tag),
+						),
+					];
+					const tags = [...eventTags, ...clipTags];
+					const label = tags.length > 0 ? tags.join(", ") : "No clip";
+					const hasEvent = eventTags.length > 0;
+					return (
+						<button
+							aria-label="Jump to tactical analysis"
+							className={cn(
+								"group/marker absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/45 shadow-[0_0_0_1px_rgba(255,255,255,0.65)] transition-transform hover:scale-125",
+								hasEvent ? "bg-emerald-300" : "bg-white",
+							)}
+							key={time}
+							style={{ left: `${markerPercent}%` }}
+							title={label}
+							type="button"
+							onPointerDown={(event) => {
+								editor.playback.seek({ time });
+								event.preventDefault();
+								event.stopPropagation();
+							}}
+						>
+							<span className="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden max-w-48 -translate-x-1/2 whitespace-nowrap rounded-md bg-black/80 px-2 py-1 text-xs text-white shadow-lg group-hover/marker:block">
+								{label}
+							</span>
+						</button>
+					);
+				})}
+				<div
+					className="pointer-events-none absolute top-1/2 h-4 w-px -translate-y-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.45)]"
+					style={{ left: `${currentPercent}%` }}
+				/>
+			</div>
+		</div>
 	);
 }

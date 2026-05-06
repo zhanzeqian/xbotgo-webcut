@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { usePreviewViewport } from "@/components/editor/panels/preview/preview-viewport";
-import { usePreviewInteraction } from "@/hooks/use-preview-interaction";
+import {
+	usePreviewInteraction,
+	type PreviewElementFilter,
+} from "@/hooks/use-preview-interaction";
 import type { SnapLine } from "@/lib/preview/preview-snap";
 import { TransformHandles } from "./transform-handles";
 import { MaskHandles } from "./mask-handles";
@@ -9,7 +12,11 @@ import { TextEditOverlay } from "./text-edit-overlay";
 import { usePropertiesStore } from "../properties/stores/properties-store";
 import { useEditor } from "@/hooks/use-editor";
 
-export function PreviewInteractionOverlay() {
+export function PreviewInteractionOverlay({
+	elementFilter,
+}: {
+	elementFilter?: PreviewElementFilter;
+}) {
 	const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
 	const editor = useEditor();
 	const viewport = usePreviewViewport();
@@ -25,8 +32,12 @@ export function PreviewInteractionOverlay() {
 		activeTrack?.elements.find(
 			(element) => element.id === selectedRef?.elementId,
 		) ?? null;
-	const isMaskMode = activeElement
-		? activeTabPerType[activeElement.type] === "masks"
+	const filteredActiveElement =
+		activeElement && (elementFilter?.(activeElement) ?? true)
+			? activeElement
+			: null;
+	const isMaskMode = filteredActiveElement
+		? activeTabPerType[filteredActiveElement.type] === "masks"
 		: false;
 
 	const {
@@ -37,6 +48,7 @@ export function PreviewInteractionOverlay() {
 		editingText,
 		commitTextEdit,
 	} = usePreviewInteraction({
+		elementFilter,
 		onSnapLinesChange: setSnapLines,
 		isMaskMode,
 	});
@@ -109,7 +121,10 @@ export function PreviewInteractionOverlay() {
 			) : isMaskMode ? (
 				<MaskHandles onSnapLinesChange={setSnapLines} />
 			) : (
-				<TransformHandles onSnapLinesChange={setSnapLines} />
+				<TransformHandles
+					elementFilter={elementFilter}
+					onSnapLinesChange={setSnapLines}
+				/>
 			)}
 			<SnapGuides lines={snapLines} />
 		</div>
